@@ -98,6 +98,52 @@ Invoice::withoutGlobalScopes()->count();                    // all scopes off
 
 Make every such bypass deliberate and reviewable — it is the one sanctioned leak.
 
+## Resolving the tenant from the Host header: normalize, then fail closed
+
+An admin app picked its tenant by looking the **raw** `Host` header up in a map of known hosts.
+On a miss it tried a name derived from the first label, and when that had no config either it
+silently loaded the root `.env`. `Host: admin.example.com:443`, `Admin.Example.com` and
+`admin.example.com.` (trailing dot) are all valid ways to name the same host, and all of them
+missed. The request then ran against the default config and answered a 500 ("database hosts
+array is empty"). Browsers never send those forms, so staff never saw it. A crawler did, about
+once a day per host, on every admin host.
+
+```php
+// before any tenant config loads (bootstrap or the first middleware)
+function tenant_host(?string $raw): ?string
+{
+    $h = strtolower(trim((string) $raw));
+    $h = preg_replace('/:\d+$/', '', $h);   // "x:443" -> "x"
+    $h = preg_replace('/\.$/', '', $h);     // one trailing dot: "x." -> "x"
+    return preg_match('/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/', $h) ? $h : null;
+}
+
+$host = tenant_host($_SERVER['HTTP_HOST'] ?? null);
+$tenant = $host !== null ? ($tenants[$host] ?? null) : null;
+if ($tenant === null) {
+    http_response_code(404);   // never fall back to a default tenant or the root config
+    exit;
+}
+```
+
+- **Normalize first** (lower case, no port, no trailing dot), then look up. An IPv6 literal, an
+  empty header or anything outside the hostname alphabet gets `null` and a 404.
+- **No fallback tenant.** A miss is a 404. A fallback serves the request with the wrong
+  tenant's settings, or with none. The same applies to a session or cookie that "remembers" a
+  tenant for a host the map does not know.
+- **Before deploying the fail-closed version**, run every live `server_name` through the
+  normalizer and confirm each one still resolves. A host that only ever worked through the
+  fallback will start answering 404.
+
+**Why the access log hid it.** nginx's `$host` is already normalized: lower case, port and
+trailing dot removed. An access log written with `$host` therefore shows a clean name while the
+app received the raw header (`$http_host`, which reaches PHP as `HTTP_HOST`). Log `$http_host`
+while debugging host routing. The path has the same trap: `$uri` is decoded, normalized and
+rewritten, so behind `try_files … /index.php` every line logs `/index.php`. `$request_uri` is the
+raw path as the client sent it (see
+[`../../django/references/LOGGING.md`](../../django/references/LOGGING.md) for a log format that
+keeps the raw path without the query string).
+
 ## When a single column is not enough — packages
 
 | Need | Reach for |

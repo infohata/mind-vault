@@ -229,6 +229,24 @@ write-only.
 Pin it in the test: the stub returns `403` for the document-read endpoint, so a regression that
 reaches for it again fails the same way production did.
 
+## A credential that every reader re-leaks: move it out of the file, then rotate
+
+A partner password and a callback token were hard-coded in an application's config file. Every
+agent or person who read that file for an unrelated reason printed them again, so the credential
+inventory kept gaining rows for the same two values. Rotating first would only have changed which
+value leaked next. Later, a set of gateway keys that a third party issues (and that are slow to
+rotate) got the same treatment, in the same order:
+
+1. Move every such value out of the file into the environment, and make the code refuse to start
+   when one is unset (no fallback to the old literal).
+2. Copy the current values into the hosts' env files with a script that never prints them.
+3. Deploy.
+4. Only then rotate, one credential at a time.
+
+Until step 3 ships, tell every reader of the file to report line numbers and key names, never
+lines. A known value that leaks again in the meantime does not need a new incident each time,
+because the fix is the code. A new value does.
+
 Related: [`EVIDENCE_SCRIPTS_AND_FALSE_CLEANS.md`](EVIDENCE_SCRIPTS_AND_FALSE_CLEANS.md) ·
 [`MAINTENANCE_SCRIPT_CONTRACT.md`](MAINTENANCE_SCRIPT_CONTRACT.md) ·
 [`../../deployment/references/CONFIG_STATES_INTENT.md`](../../deployment/references/CONFIG_STATES_INTENT.md)

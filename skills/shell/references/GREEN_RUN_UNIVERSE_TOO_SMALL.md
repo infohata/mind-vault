@@ -146,6 +146,59 @@ real backup for a restore script), never from its assumed format. A restore scri
 testing cannot catch this, because the mutants are judged by the same wrong fixture. And prefer a discriminating test to an enumerated one: watch it fail against
 the old behavior before you keep it.
 
+### A test that supplies the fact that was wrong on the box
+
+Three fixes on one day passed their tests and failed live. In each, the test itself supplied
+the fact that was wrong on the box:
+
+- a root process started with every capability dropped could not write into a directory the
+  app's user owned; the test ran with full root;
+- `install -g <group>` ran as a user who was not in that group; the test user was;
+- a script re-executed itself after a `shift` and lost its mode flag; the test called the inner
+  half directly.
+
+On the same day a stub made up the value an app's config loader returns. The live run then
+matched none of its 14 directories while the suite read ALL PASS. The first of these had a
+second cost: the fix was built on a guessed cause, read from an error message that had lost its
+slashes, and the re-run failed again.
+
+- **Before fixing, reproduce the box's exact message in a test.** Read the real artifact (the
+  run's own log or report). Mark a cause you inferred as unconfirmed.
+- **Take identity facts from the target**: uid and group membership, capabilities, the argv
+  path through any re-exec, and the value the app's own loader produces. Copy one real line of
+  the app's output into any stub that answers for it.
+- **Tool versions are such facts too.** On the same estate within one week: a newer `install`
+  (uutils) opened its source by path a second time where GNU `install` did not; a script asked
+  for `mawk` on a box that ships only `gawk`; an older logrotate refused a numeric user in `su`
+  and silently skipped the whole rule; classic sudo and sudo-rs word the same refusal
+  differently. Run the test with the target's versions, or inside its image.
+
+### A test seam must fail closed
+
+A test drove a maintenance script through a stub `PATH`, but only the sandbox root was set.
+`PATH` fell back to the system's, so `systemctl reload ssh` and `systemctl stop <timer>` were real
+calls, and they raised four polkit prompts on the developer's laptop. Another run sent a real
+`sudo -S` with a dummy password. A seam that falls back to the real tool turns the test into a
+live run on whatever machine the test happens to run on.
+
+In test mode, the script checks before its first call that every privileged tool it will call
+resolves inside the sandbox, and exits if one does not:
+
+```bash
+if [ -n "${SANDBOX_ROOT:-}" ]; then
+    for t in systemctl sudo nginx mysql; do
+        p=$(command -v "$t") || p=''
+        case $p in
+            "$SANDBOX_ROOT"/*) ;;
+            *) echo "REFUSED: test mode, but $t resolves to '${p:-nothing}', outside $SANDBOX_ROOT" >&2; exit 3 ;;
+        esac
+    done
+fi
+```
+
+Whoever runs tests (a person or an agent) stops at the first password or polkit prompt, and
+denies it.
+
 Related: [`MAINTENANCE_SCRIPT_CONTRACT.md`](MAINTENANCE_SCRIPT_CONTRACT.md) ·
 [`SAFE_CONFIG_EDITS.md`](SAFE_CONFIG_EDITS.md) ·
 [`SSH_FLEET_PATTERNS.md`](SSH_FLEET_PATTERNS.md) for the sweep-side mechanics

@@ -111,8 +111,8 @@ class TenantResolutionMiddleware(TenantMainMiddleware):
     """
     Resolve tenant from:
     1. X-Tenant-ID header (API calls)
-    2. Domain name (web requests)
-    3. Session (fallback)
+    2. Domain name (web requests), normalized first
+    An unknown domain is a 404: no session or default-tenant fallback.
     """
     
     def process_request(self, request):
@@ -127,23 +127,16 @@ class TenantResolutionMiddleware(TenantMainMiddleware):
             except Tenant.DoesNotExist:
                 return self._tenant_not_found(request)
         
-        # Try domain (web)
-        hostname = self.get_hostname(request)
+        # Try domain (web): lower case, no port, no trailing dot, then an exact lookup
+        hostname = self.get_hostname(request).lower().removesuffix('.')
         try:
             domain = Domain.objects.get(domain=hostname)
             request.tenant = domain.tenant
             request.session['tenant_id'] = domain.tenant.id
             return super().process_request(request)
         except Domain.DoesNotExist:
-            # Try session fallback
-            tenant_id = request.session.get('tenant_id')
-            if tenant_id:
-                try:
-                    request.tenant = Tenant.objects.get(id=tenant_id)
-                    return super().process_request(request)
-                except Tenant.DoesNotExist:
-                    return self._tenant_not_found(request)
-            
+            # Fail closed. A fallback (the session's last tenant, a default tenant)
+            # would serve an unknown host with some other tenant's data or config.
             return self._tenant_not_found(request)
 
     def _tenant_not_found(self, request):
@@ -153,6 +146,13 @@ class TenantResolutionMiddleware(TenantMainMiddleware):
 ```
 
 **Critical**: `TenantMainMiddleware` must run early in MIDDLEWARE list!
+
+**An unknown host is a 404, never a fallback.** The same `Host` can arrive as `x:443`, in upper
+case or with a trailing dot. A lookup on the raw value misses, and a fallback then serves the
+request with the wrong tenant's config. The full failure, and why nginx's `$host` in the access
+log hides the raw header, are in
+[`../../laravel/references/DATA_ISOLATION_TENANCY.md`](../../laravel/references/DATA_ISOLATION_TENANCY.md)
+§ Resolving the tenant from the Host header (the mechanism is the same on every stack).
 
 ## Tenant Context Propagation
 

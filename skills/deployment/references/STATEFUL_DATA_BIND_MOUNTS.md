@@ -70,7 +70,7 @@ A config line proves intent only; see [CONFIG_STATES_INTENT.md](CONFIG_STATES_IN
 - Ephemeral CI or test stacks: a named volume that `down -v` cleans up is what you want.
 - A managed database: there is no local data directory.
 
-## Neighbours
+## Neighbors
 
 - [CONTAINER_SINGLE_FILE_MOUNT.md](CONTAINER_SINGLE_FILE_MOUNT.md): single-file binds and volumes shadowing image content.
 - [CICD.md](CICD.md): reusing a literal-named volume for rebuildable state such as an ACME store. That is the

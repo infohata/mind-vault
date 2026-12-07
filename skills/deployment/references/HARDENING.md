@@ -361,6 +361,35 @@ nft add rule inet filter input tcp dport <port> reject with tcp reset
 - After the change, time a connect from a client host (`time nc -zv <host> <port>`): milliseconds
   means reject, ~30 s means you are still dropping.
 
+## Before a planned reboot: read the kernel log, and know the forced path
+
+A planned reboot of a production VM hung for 28 minutes. The provider panel's reboot did nothing.
+The previous boot's kernel log explained it: `task systemd:1 blocked for more than … seconds`,
+with PID 1 waiting on a kernel worker that was redrawing the console framebuffer through the
+virtual GPU driver (`qxl`). That driver had been logging `[TTM] Buffer eviction failed` about every
+15 seconds for **six days**, 33,608 lines that nothing watched. Nothing in normal operation needs
+the screen, so the broken driver did no visible harm until a shutdown redrew the console. A
+reboot is where a latent fault like this surfaces. Restart policies are another: see
+[`ROOTLESS_DOCKER.md`](ROOTLESS_DOCKER.md) on containers that stay down after a restart.
+
+Before any production reboot:
+
+1. **Read the current boot's kernel log** for lines that predict a hung shutdown:
+   `journalctl -k -b | grep -cE 'blocked for more than|Buffer eviction failed'`. A non-zero count
+   means do not reboot the normal way.
+2. **Confirm the provider's console answers for that box**, before the reboot, not after.
+3. **Know the forced path.** systemd treats more than 7 Ctrl+Alt+Del presses within 2 seconds as a
+   forced reboot that does not wait for stuck units (`CtrlAltDelBurstAction=reboot-force`, the
+   default). Send them from the provider's VNC console. If that does nothing, use the provider's
+   hard power cycle.
+4. **Record the running containers before, and check each one after**, along with the sites
+   themselves. A box that answers ping is not a box that is back.
+
+The fix for this driver: on boxes whose console is `qxl` (`cat /sys/class/graphics/fb0/name`
+prints `qxldrmfb`), add `modprobe.blacklist=qxl` to the kernel command line (a grub drop-in). Put
+it in the new-box build too, and alert on the two kernel lines above. After the fix the same box
+rebooted in about 30 seconds.
+
 ## Related Files
 
 - **Script**: `scripts/harden_server.sh` (in this skill)
