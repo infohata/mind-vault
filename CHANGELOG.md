@@ -10,6 +10,20 @@ Category keys follow [Keep a Changelog](https://keepachangelog.com/): **Added**,
 
 _(none)_
 
+## v5.9.8 — Deployment: databases and uploads belong in host bind mounts, not named volumes
+
+A cutover script for a production booking stack copied a database's named volume together with its compose config-hash label. Compose then asked "Recreate (data will be lost)?" and, with `-y` or a typed `y`, recreated the volume empty. With no terminal attached it kept the data, so the script's own test passed; an independent review reproduced the loss on real compose. Captured with `/compound` (2026-12-07).
+
+### Added
+
+- **`skills/deployment/references/STATEFUL_DATA_BIND_MOUNTS.md`** — new reference. A production database and any data that cannot be rebuilt live in a host directory owned for the container's uid, never in a named volume. It gives the three ways named volumes lose data (the label prompt above, `down -v`, and volumes tied to the project name), how to make the source a variable in a tracked compose file, how to move data safely (uid read from the image, clean stop, copy proof by file list, row counts and `CHECKSUM TABLE`), how to verify on the running system, and when not to bother (CI stacks, managed databases).
+
+### Changed
+
+- **`skills/deployment/SKILL.md`** — the principle "Persistent data on named volumes" contradicted this and now states the bind-mount rule with a pointer; the References list gets an entry.
+- **`agents/AGENT_devops.md`** — the state-integrity check no longer asks for named volumes for databases.
+- **`skills/deployment/references/CICD.md`**, **`CONTAINER_SINGLE_FILE_MOUNT.md`** — cross-links; the CICD volume-reuse step is marked as for rebuildable state only.
+
 ## v5.9.7 — Django: WebSocket credentials leave the URL, and the server logs stop recording query strings
 
 The Django WebSocket reference taught passing a session token in the socket URL (`?ws_token=…`). A production app built that way had the token in its proxy and server logs on every connect. This release replaces the pattern, adds the logging fix that goes with it, and corrects the other places in mind-vault that put credentials in URLs or logged query strings. Captured with `/compound` (2026-11-24). The code in both references was run before it was written down, on uvicorn 0.54.0, Django 6.1 and Channels 4.3, and each test was checked against a consumer deliberately broken to fail it.

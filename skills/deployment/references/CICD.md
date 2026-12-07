@@ -239,7 +239,7 @@ Moving a *live* service onto a durable git-pulled checkout without an outage or 
    a **parallel** stack that collides on the published ports (`:80/:443`) and fails — it is *not* an
    in-place recreate. Match the project name (→ in-place recreate) or plan an explicit stop-old →
    start-new with stated brief downtime.
-2. **Reuse the literal-named state volume so stateful data isn't regenerated.** A named volume
+2. **Reuse the literal-named state volume so stateful data isn't regenerated.** (Rebuildable state only, such as the ACME store; a database or uploads go in a host bind mount, see [STATEFUL_DATA_BIND_MOUNTS.md](STATEFUL_DATA_BIND_MOUNTS.md).) A named volume
    pinned by literal `name:` (not the compose-project-prefixed default) lets the new stack reuse the
    old one — e.g. an ACME `acme.json` volume so the **prod TLS cert is reused, not re-issued** (which
    would burn CA rate limits and briefly serve a fresh/untrusted cert). Confirm the live volume's
