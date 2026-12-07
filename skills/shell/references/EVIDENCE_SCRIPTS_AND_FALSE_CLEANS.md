@@ -169,9 +169,34 @@ tool must be able to see all of those places. Two failures from one key inventor
 - **The tool's error looked like an empty result.** `ssh-keygen -lf -` reads stdin only from
   OpenSSH 7.2. Older versions print `No such file`, which a parser counts as "no keys" when it is
   really "could not look". Match the tool's error text and report it as COULD-NOT-CHECK.
+- **An unreadable file read as "no match".** `grep -q` exits 0 on a match, 1 on no match, and 2
+  when it could not read the file. `if ! grep -q …` folds 2 into 1, so a check running as an
+  account that cannot read the file reports "key absent" and passes. A read-only check did this
+  with an env file owned by another account. A token census before it had read an unreadable
+  config as "no consumer holds this token", and the rotation that trusted it cut that consumer
+  off. Capture the code and give each value its own branch:
+
+  ```bash
+  rc=0; grep -q -- "$key" "$f" 2>/dev/null || rc=$?
+  case $rc in
+      0) echo "PRESENT  $f" ;;
+      1) echo "ABSENT   $f" ;;
+      *) echo "FAIL     $f: could not read (grep rc $rc)"; fail=$((fail + 1)) ;;
+  esac
+  ```
+
+  The opposite polarity is the same defect. A check counted an `/proc/<pid>/fdinfo` it could not
+  read as "a writer without `O_APPEND`" and called a safe log unsafe. Test both directions: make
+  the fixture file unreadable (`chmod 000`, run as a non-root user, since root reads it anyway) and
+  assert the run ends in FAIL, never in ALL PASS.
 
 Before writing "none", ask where else the thing could be, and whether this tool, at this version,
 can see there.
+
+**A remembered absence is a dated measurement.** A note that says "X has never logged in" or
+"nobody calls Y" was true when it was written. Re-check it against the source before acting on it
+or raising it again. A census told to confirm that each remembered open item was still open dropped
+11 that had since closed, and found one remembered absence that the log store contradicted.
 
 ## Announce partial coverage; a missing section reads as a complete report
 
@@ -231,6 +256,13 @@ When parsing a config for paths, three edge cases repay the effort:
   same-named file in the CWD. Accept absolute paths only; skip the keywords.
 - **Variables in the path** — a `$var`-bearing value cannot be resolved from the config
   text; skip it explicitly rather than letting it fail an existence test by accident.
+
+**A tool that prefers an untracked local override must say which file it read.** A sweep
+read its target list from a local `hosts` file when one existed, and from the tracked
+`hosts.internal` otherwise. The local copy was months old: the sweep probed retired boxes,
+skipped live ones, and reported clean. An override nobody tracks goes stale silently. Print the
+path of the list actually used (and its age) on the first line of the output, and prefer
+generating the list from the authoritative source over keeping a copy.
 
 ## The data was right; the extraction was wrong
 
@@ -299,6 +331,24 @@ success looks perfectly reliable for as long as it has nothing to report.
 The general move: anchor on the field, never on a substring of it. When a check watches for
 an event, capture the output as it looks **after** the event, not only before it, and test
 the parser against both.
+
+**A phrase searched across the whole output also matches the phrase quoted back.** An
+operator-side check grepped a remote run's entire output for `password is required` and, on a
+match, printed "wrong sudo password, nothing ran". The remote script's own verify printed a PASS
+line that quoted exactly that refusal, because it proved a restricted account could NOT use sudo.
+On boxes with classic sudo the check fired after an apply that had run. On the canary box, which
+ran sudo-rs and words the refusal differently, it stayed quiet, so the canary passed. Scope the
+match to the part of the output that can carry the signal (here: what sudo prints before the
+script's first header line), quote the matched line in the message, and test against every
+implementation's wording, including a PASS line that quotes it.
+
+**A parameter matched by name misses its other spellings.** A token-rotation gate counted callers
+in the access log with `[?&]token=`. One of the two client kinds sent the token as
+`?access_token=`, where the character before `token=` is `_`, so not one of its calls was counted.
+The gate read "the old token is no longer used" and the drop cut that client off. List every
+caller's spelling from its code or its config before writing the pattern
+(`[?&](access_)?token=` here), and have the gate print a per-caller count, so a caller whose count
+is zero stands out.
 
 ## Calibrate a threshold with the verdict's own expression
 

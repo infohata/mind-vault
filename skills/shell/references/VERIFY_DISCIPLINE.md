@@ -70,6 +70,14 @@ fi
 Treat the human's "show me the curl list" step as a real gate, not a formality: it compares two
 things, which the script above did not until it was asked to.
 
+**A wrapper's 200 says only that the wrapper ran.** A cron endpoint that pushes to and pulls from
+a partner answered `200` every minute for 43 hours while every partner call inside it was refused
+with `401`. The refusal was written to the app's log on every call, and nothing read it. Gateways
+do the same thing in another way: some answer most errors as `200` with an error in the body. For
+anything that calls something else, the check passes on the inner result: the partner's own
+answer and fault code, or the data having arrived (the row in the database, the price on the
+other side). It never passes on the outer status.
+
 ### Load-testing a rate-limit needs CONCURRENCY (a serial loop won't trip it)
 
 To assert a rate-limiter engages, a **sequential** `curl` loop over the network is **slower than the

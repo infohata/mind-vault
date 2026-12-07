@@ -103,6 +103,33 @@ change, or when the two must ship on different cadences. "It felt tidier" is not
 neither is "the first PR was already reviewed", which is an argument for one more review cycle,
 not for a second PR.
 
+### Before every follow-up push, gate on the PR still being OPEN, then report the remote head
+
+A review-clean PR can be merged at any minute, so "the PR is open" has to be checked again before
+each push. It is not something you know from earlier. A commit pushed after the merge lands on a
+dead branch: nothing reaches `main`, and a review bot answers "already merged, no new commits"
+without reading it. One repo hit this five times in ten weeks, and four of those runs *did* check
+the state. They printed it:
+
+```bash
+gh pr view "$N" --json state -q .state && git push   # ❌ gh exits 0 for MERGED too: prints MERGED, pushes anyway
+
+if [ "$(gh pr view "$N" --json state -q .state)" = OPEN ]; then   # ✅ compares
+    git push
+else
+    echo "PR $N is not open: cherry-pick onto a new branch from origin/main and open a new PR"
+fi
+```
+
+Printing a state is not gating on it. Recover a stranded commit by cherry-picking it onto a fresh
+branch from `origin/main`.
+
+**Report the head GitHub has, not your local one.** After a push, read
+`git ls-remote origin "refs/heads/<branch>"` and compare it with `git rev-parse HEAD`. Report the
+remote SHA, and say NOT LANDED (with the reason) when the two differ. A push the gate skipped still
+leaves the local HEAD on the new commit, and a hand-back that quotes it names a commit no reviewer
+can see. Don't compare against `gh pr view` right after a push: it lags the push by seconds.
+
 ### Merge strategy: lean toward a merge commit, but this is a preference, not a gate
 
 **Not a hard rule and never a blocker** — squash-merge stays perfectly acceptable, and no merge is

@@ -1,8 +1,8 @@
-# Agent-host capacity — tmpfs scratch is RAM, and disk IOPS caps parallel jobs
+# Agent-host capacity — tmpfs scratch is RAM, disk IOPS caps parallel jobs, and a CPU gate does not gate memory
 
 **Fires when** an agent session (or the sub-agents it dispatches) clones repos, builds images or
 writes dumps on its own host, and when deciding how many heavy jobs (image builds, test suites)
-may run at once.
+may run at once, and whether the host has the memory for one more.
 
 ## A scratch directory on tmpfs is RAM
 
@@ -47,6 +47,24 @@ move to its SSD/NVMe storage tier, for a couple of euros a month.
   add queueing, not throughput.
 - **Price the storage-tier upgrade as the fix.** It is often cheaper than another box, and it
   raises the ceiling for every job on the host.
+
+## A CPU and I/O gate does not gate memory
+
+A 16 GB build host with no swap ran heavy jobs through a two-slot gate that applied `nice` and
+`ionice`. With about 3.5 GB available, an agent started two sub-agents that each ran a test
+suite with containers. Available memory fell to 1.7 GB, the kernel began dropping and re-reading
+program pages (disk reads went to 31 MB/s, load to 42), and the host froze until it was reset.
+Four days later two test-running agents at once OOM-killed jobs on the same host again.
+
+- **Slots and `nice` limit CPU and disk, not memory.** Containers escape the gate entirely: the
+  container daemon starts them, outside the gated job's process tree.
+- **Check before dispatching a job that runs tests or containers**:
+  `awk '/MemAvailable/' /proc/meminfo`, plus what the other sessions on the host are running.
+  Below about 5 GB available, run one such job at a time.
+- **Give every `docker run` a `--memory` limit**, and run a job inside a memory-capped scope
+  (`systemd-run --user --scope -p MemoryMax=…`) so it is killed alone instead of freezing the host.
+- **Swap buys time to react.** A few GB with low swappiness, and an alert when available memory
+  or swap use crosses a line, turn a freeze into a warning.
 
 Related: [WATCHER_HYGIENE.md](WATCHER_HYGIENE.md) § Optional `/tmp` Cleanup (task-output files) ·
 [`../../sprint-auto/references/PARALLEL_WORKTREE_DOCKER.md`](../../sprint-auto/references/PARALLEL_WORKTREE_DOCKER.md)

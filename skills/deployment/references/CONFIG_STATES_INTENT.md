@@ -64,6 +64,41 @@ installed but `ENABLED=no` by design, and the enforced firewall was a hand-writt
 so a `ufw deny` would have printed success and changed nothing. Write the rule for the backend
 that is actually enforcing, and verify it from outside afterwards.
 
+## A live change is lost at the next redeploy
+
+A worker's memory cap was raised from 192 to 384 MiB with `docker update`, after the worker had
+been OOM-killed. The 192 lived in a gitignored compose override. Two days later a routine redeploy
+recreated the container from that file, the cap went back to 192, and the worker was OOM-killed
+again. The fix to the file did exist, in a draft PR. In the same week every redeploy also reset a
+restart policy that had been set live, and a cache's memory cap had to be moved into tracked config
+for the same reason. A live value is intent held in memory: the next recreate reads the file.
+
+- **The same day as a live change** (`docker update`, a hand edit to a file git does not track, a
+  `sysctl -w`), write a register row: the setting, the live value, the file that will revert it,
+  and who owns that file.
+- **The permanent fix is in the file the deploy reads, and merged.** A fix that lives only in a
+  draft PR is not delivered.
+- **A nightly check compares live values with the compose files** and alerts on any difference that
+  has no register row, and on a row whose live value has been lost.
+- **A deploy's dry run diffs every untracked config and live setting it will reset**, and the apply
+  refuses on an unexplained difference.
+
+**Before you say whose a value is, trace it.** In the incident above the stale 192 came from the
+team's own launch runbook (`git log -S` found it), not from the developer whose redeploy put it
+back. Two days later, a line-count diff flagged a changed env file. The cause was the team's own
+rewrite, which had added a missing final newline. The file's mtime matched that rewrite to the
+second. Compare the mtime with your own write times before naming another writer, and make a
+line-count comparison ignore a missing final newline.
+
+## Triage aside: an overlapping change window is not a cause
+
+A partner's reservations API refused one kind of call for about 1.5 hours. The failures began
+inside a maintenance window on another host, so the first report linked the two. Three facts
+undid the link within minutes: the failing calls went from a host the window had not touched,
+only one kind of call failed while others to the same partner kept succeeding with the same
+address and token, and the partner published an outage for that API that evening. Before blaming
+your own change, check that the failing path goes through the thing that changed.
+
 ## Triage aside: an established TCP connection cannot have a spoofed source
 
 Completing the handshake requires receiving the SYN-ACK at the claimed address and answering with

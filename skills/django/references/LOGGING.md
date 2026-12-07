@@ -282,10 +282,16 @@ Why it has this shape:
   request-logging middleware need the same rule: log `request.path` and the query parameter
   **names**, never their values (see § Request Logging Middleware above).
 - **The reverse proxy logs the path only.** nginx's default `combined` format logs `$request`,
-  which carries the query string, as do `$request_uri` and `$args`. Use `$uri`:
+  which carries the query string, as do `$request_uri` and `$args`. Don't reach for `$uri`
+  instead: it is decoded, normalized and rewritten, so behind `try_files $uri /index.html` (or a
+  front controller) every line logs the fallback, not the path the client asked for. Cut the query
+  off the raw `$request_uri` with a `map`:
 
   ```nginx
-  log_format path_only '$remote_addr - [$time_local] "$request_method $uri $server_protocol" '
+  map $request_uri $path_only {            # the raw path as sent, without "?…"
+      ~^(?<p>[^?]*)  $p;
+  }
+  log_format path_only '$remote_addr - [$time_local] "$request_method $path_only $server_protocol" '
                        '$status $body_bytes_sent "$http_referer" "$http_user_agent"';
   access_log /var/log/nginx/access.log path_only;
   ```

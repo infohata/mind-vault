@@ -74,7 +74,7 @@ reads back is enough; the point is that the *rename-vs-truncate* behavior only e
 genuine second write goes through the genuine mount (and §2's copy-up freeze only on the next image
 rebuild — check that path too when routing files move into the image).
 
-Pairs with [ROOTLESS_DOCKER.md](ROOTLESS_DOCKER.md) (verify on the box, an on-host check can be fooled)
+Pairs with [STATEFUL_DATA_BIND_MOUNTS.md](STATEFUL_DATA_BIND_MOUNTS.md) (where databases live), [ROOTLESS_DOCKER.md](ROOTLESS_DOCKER.md) (verify on the box, an on-host check can be fooled)
 and [TRAEFIK_EDGE_HARDENING.md](TRAEFIK_EDGE_HARDENING.md) (the file-provider edge that most often
 consumes a single rendered fragment — and note its empty-config abort, a *different* silent-outage trap
 in the same render-and-deliver pipeline).
