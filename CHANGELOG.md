@@ -10,6 +10,18 @@ Category keys follow [Keep a Changelog](https://keepachangelog.com/): **Added**,
 
 _(none)_
 
+## v5.9.8 — Shell: a script that worked must not print "Terminated"
+
+A deploy script stopped its progress dots after a successful deploy, and bash printed "Terminated" in the operator's window. The operator thought the deployment had been killed. This release adds the rule that prevents it, and the one-line fix for the bash message. (2026-12-22, [#286](https://github.com/infohata/mind-vault/pull/286))
+
+### Added
+
+- **`skills/shell/references/MAINTENANCE_SCRIPT_CONTRACT.md`** — new section "Alarm words are for alarms". Words like terminated, killed, failed and error appear in live output only when something went wrong. It explains where bash's stray "Terminated" comes from and shows how to silence the progress dots without hiding errors from the real work.
+
+### Changed
+
+- **`skills/shell/SKILL.md`** — the References entry for the maintenance-script contract names the new section.
+
 ## v5.9.7 — Django: WebSocket credentials leave the URL, and the server logs stop recording query strings
 
 The Django WebSocket reference taught passing a session token in the socket URL (`?ws_token=…`). A production app built that way had the token in its proxy and server logs on every connect. This release replaces the pattern, adds the logging fix that goes with it, and corrects the other places in mind-vault that put credentials in URLs or logged query strings. Captured with `/compound` (2026-11-24). The code in both references was run before it was written down, on uvicorn 0.54.0, Django 6.1 and Channels 4.3, and each test was checked against a consumer deliberately broken to fail it.
