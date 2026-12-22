@@ -241,6 +241,41 @@ redraws only when `[ -t 1 ]` and otherwise prints a newline-terminated line per
 tick. A wait also ends at its stated limit: skip the sleep after the last check,
 or a "120 s" wait takes 130 s and reports a stale count.
 
+## Alarm words are for alarms
+
+A deploy script printed a dot every 15 s while it waited, then stopped the dot printer once the
+deploy had finished. The operator's window showed `.......Terminated`. The deploy was fine and every
+check after it passed, but the operator read that word as "the deployment was killed" and stopped to
+find out why. The likely next move, a re-run or a rollback on a healthy host, is worse than the
+message.
+
+**The rule:** in output an operator watches live, words such as *terminated*, *killed*, *aborted*,
+*failed*, *error* and *fatal* appear only when something went wrong and the operator should care.
+Routine clean-up is silent or says what happened in calm words ("waiting is over: the deploy
+finished"). Real failures keep their strong words. The point is that those words still mean
+something.
+
+The word above came from bash, not from the script. In `while sleep 15; do printf .; done &`, the
+`sleep` is a foreground child of the background subshell. When clean-up kills that `sleep`, the
+subshell reports it on **its own** stderr, which `2>/dev/null` on the `kill` and `wait` lines does
+not cover. Redirect the background group itself:
+
+```bash
+# ❌ DON'T: can print "Terminated" at the moment the work succeeds
+while sleep 15; do printf .; done & HB=$!
+
+# ✅ DO: the heartbeat's own stderr is silenced; the deploy's stderr is not
+{ while sleep 15; do printf .; done; } 2>/dev/null & HB=$!
+# … the real work …
+pkill -P "$HB" 2>/dev/null; kill "$HB" 2>/dev/null; wait "$HB" 2>/dev/null
+echo; echo "waiting is over: the deploy finished"
+```
+
+It is a race, so one clean run proves nothing. On bash 5.2.37 the first form printed the word in 11
+of 20 runs, and in 20 of 20 with a 10 ms pause between `pkill` and `kill`; the second form printed it
+in 0 of 20. Silence only the heartbeat. Never put `2>/dev/null` on the real work to get a quiet
+window, because that hides the errors the strong words are for.
+
 ## A recovery recipe must be RUNNABLE in the session that prints it
 
 A guard's entire value is the recipe it hands over. Its characteristic failure is not being wrong
