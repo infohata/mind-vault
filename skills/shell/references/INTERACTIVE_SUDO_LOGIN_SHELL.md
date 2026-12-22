@@ -54,6 +54,38 @@ string with each word escaped, so there's no hand-written quoting, but also no s
 it can't carry a `&&` chain. Prefer B for automation-ish blocks; prefer A when the operator needs to
 eyeball intermediate output between steps.
 
+**Form B's escaping leaves `$` alone, so write variables as `${var}`.** Before handing the command
+to the login shell, sudo backslash-escapes every character except letters, digits, `_`, `-` and
+`$`. The login shell therefore expands a plain `$var` before the inner `bash -lc` ever sees it.
+A read-only loop on a sudo-rs box ran six times and every `docker inspect` got an empty argument:
+
+```bash
+sudo -iu svc bash -lc 'for n in $(docker ps -q); do docker inspect "$n"; done'    # ❌ $n expanded early, to nothing
+sudo -iu svc bash -lc 'for n in $(docker ps -q); do docker inspect "${n}"; done'  # ✅ { is escaped, so ${n} arrives intact
+```
+
+`$(…)` survives, because the `(` is escaped. That is why a block that uses only command
+substitution works and one with a loop variable does not. Test such a block through a stand-in for
+the escaping, not through plain `bash -c`:
+
+```bash
+# stand-in for sudo -i's re-quoting: backslash every char but [A-Za-z0-9_$-], then a shell's -c
+sudo_i_standin() {
+    local out='' a c i
+    for a in "$@"; do
+        for ((i = 0; i < ${#a}; i++)); do
+            c=${a:i:1}
+            case $c in [A-Za-z0-9_\$-]) ;; *) out+='\' ;; esac
+            out+=$c
+        done
+        out+=' '
+    done
+    sh -c "$out"
+}
+sudo_i_standin bash -c 'for n in a b; do echo "[$n]"; done'     # prints [] []
+sudo_i_standin bash -c 'for n in a b; do echo "[${n}]"; done'   # prints [a] [b]
+```
+
 ⚠ All `-i` forms run the target's *passwd* shell — for a `nologin` service account every form above
 fails with "This account is currently not available"; use `su -s /bin/bash -l <user>` instead (see
 [`PRIVILEGE_DROP_PORTABILITY.md`](PRIVILEGE_DROP_PORTABILITY.md)).

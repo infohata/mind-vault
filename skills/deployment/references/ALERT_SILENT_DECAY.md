@@ -220,6 +220,32 @@ the suppression window.
 
 ---
 
+## 7. A rule across several call kinds: one kind's success hides another kind's failure
+
+An integration made three kinds of call to one partner: frequent availability pushes, a
+reservations pull every minute, and rate reads. Two rules watched it per tenant, and both missed
+the failures that mattered:
+
+- **"No successful answer in 15 minutes"** never stayed firing while the reservations pull had
+  stopped for one tenant. An availability push made by hand from an admin screen now and then
+  counted as a success and cleared it, so for 9 hours it fired and resolved every 30 to 60 minutes
+  and was read as noise.
+- **"At least as many failed calls as good ones"** did not fire while every reservations pull
+  failed for 1.5 hours (60 failures per 15 minutes), because the same 15 minutes held 621
+  successful availability pushes.
+
+A rule that sums call kinds lets the noisiest kind decide. For each kind whose loss matters, add
+its own rules:
+
+- **This kind stopped:** a kind that ran in the last 24 hours has had no call for 15 minutes, and
+  no other kind can clear it.
+- **This kind fails:** within the kind, failed calls are at least as many as good ones.
+
+Both need a per-kind series that is written even when its count is zero, or absence cannot fire
+(§ 2). Backtest the thresholds against the incident's own counts before promoting them (§ 6).
+
+---
+
 ## The thread running through all of them
 
 Each of these is an instrument that kept reporting after it stopped being able to measure. The

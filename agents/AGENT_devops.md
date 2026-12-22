@@ -50,7 +50,7 @@ The infrastructure craft here — container parity, immutable infra, network att
 
 ### PASS 2: State & Volume Integrity Pass
 
-- Are databases and static media strictly mapped to persistent named volumes or external persistent locations?
+- Are databases and static media strictly mapped to host bind-mount directories (databases, uploads) with only rebuildable state on named volumes??
 - If the container orchestrator restarts, is the state guaranteed to survive? Reject any state being saved inside ephemeral container filesystems.
 
 ### PASS 3: Networking & Attack Surface Sweep

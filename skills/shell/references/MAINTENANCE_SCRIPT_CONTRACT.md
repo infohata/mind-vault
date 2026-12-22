@@ -48,6 +48,15 @@ The drain window scales with how much the daemon reloads — a proxy with hundre
 vhosts (config re-parse + name-hash rebuild) can take several seconds to fully cut
 over. One-shot probing is the classic intermittent false-negative on busy hosts.
 
+**A reload that keeps its PID cannot be proven by the PID.** php-fpm reloads by re-executing its
+master in place (`USR2`), so the service's MainPID is the same before and after, and "the PID
+changed" never fires. Gate a reload on "the same master, and every worker started after the
+apply". Read the workers' start times from `ps -o pid,lstart --ppid <master>`. The same pool had
+another trap that a reload hid: `pm.max_requests` was commented out, which means 0, which means
+workers never recycle. Each reload freed the leaked memory, so the drift looked fixed and came
+back within the minute. Test a pool file without privilege, with the real binary and a throwaway
+main config that includes only the new pool (`php-fpm -tt -y <tmp>/php-fpm.conf`).
+
 ## The interactive precondition-acknowledgement gate
 
 When a script's safe operation depends on **operator-side** preconditions the
@@ -109,6 +118,31 @@ Detect desired state **first**; if already applied, print
 `already applied — nothing to do` and exit 0 before any backup/mutation
 machinery runs. Re-running a completed rollout must be boring. This also makes
 `--apply` resumable mid-fleet after an interruption.
+
+## The revert is the riskiest code in the script
+
+Across one month of maintenance scripts, the defects reviews found were mostly in the rollback,
+the interrupt handling and the undo, not in the apply. The apply runs once and gets watched. The
+revert runs on a bad day, from a state nobody tested. The recurring shapes:
+
+- **The second run records the new state as the old one.** A script that stopped containers
+  recorded each one's restart policy before setting it to `no`. When it ran a second time, it
+  recorded `no` as the old policy, so a rollback would have brought the containers back without
+  their restart rule. Record the old state only when no record exists, and refuse to overwrite
+  one.
+- **A backup taken before the checks.** A run that was then refused left a backup behind, and
+  that backup blocked the rollback of an earlier, real run. Take the backup after every check has
+  passed, just before the first write.
+- **An undo that cannot finish reports "undone".** Make the revert idempotent per item, so a
+  second `--revert` after a partial one can complete. Report each item as restored, already
+  restored, or KEPT with the reason, and exit non-zero while anything is KEPT.
+- **A generated restore deletes the only copy.** A restore script removed the files the apply had
+  created. One of those files had been half-written and was the only copy left. The rule: record
+  which files THIS run creates; remove each one only while an identical source still exists
+  (`cmp -s`, not "a file exists there"); otherwise print KEPT and exit non-zero. Restore a
+  pre-existing directory's owner and mode only if nothing was kept in it.
+- **Test the revert where it will really run**: after the last step of the whole procedure, not
+  only straight after `--apply`, because later steps change what the revert finds.
 
 ## `$HERE`-relative defaults
 

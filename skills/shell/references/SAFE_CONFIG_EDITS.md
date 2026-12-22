@@ -32,10 +32,13 @@ BAK="${TARGET}.bak.$(date -u +%Y%m%dT%H%M%SZ)"
 LINE_RE='^session[[:space:]]+optional[[:space:]]+pam_examplemod\.so([[:space:]].*)?$'
 
 # Preflight: no-op fast path + exactly-one-line precondition.
-if ! grep -qE "$LINE_RE" "$TARGET"; then
-    echo "no-op: active line not present in $TARGET — nothing to do"
-    exit 0
-fi
+# grep: 0 = match, 1 = no match, 2 = could not read. Never fold 2 into "nothing to do".
+rc=0; grep -qE "$LINE_RE" "$TARGET" || rc=$?
+case $rc in
+    0) ;;
+    1) echo "no-op: active line not present in $TARGET — nothing to do"; exit 0 ;;
+    *) echo "ABORT: cannot read $TARGET (grep rc $rc)" >&2; exit 1 ;;
+esac
 matches=$(grep -cE "$LINE_RE" "$TARGET")
 [ "$matches" -eq 1 ] || { echo "ABORT: expected exactly 1 active line, found $matches" >&2; exit 1; }
 
