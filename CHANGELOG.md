@@ -12,7 +12,7 @@ _(none)_
 
 ## v5.10.0 — What a move to a new host leaves behind, rollbacks that lie, unreadable files that read as "absent", tenant lookup by Host, and databases in bind mounts
 
-This release gathers the lessons that had not been compounded since late November, from an estate's incident notes, its changelog and its agents' notes, together with the open bind-mount change (PR #284, folded in here, so v5.9.8 is never released on its own). Two references are new (one of them from PR #284); twelve existing files gain sections. Each lesson keeps the mechanism and drops the incident's names. The code examples were run before they were written down: the nginx log formats and `$host` behavior on nginx 1.26, the tenant-host function on PHP 8.4, and the shell snippets in bash. Captured with `/compound` (2026-12-07, [#285](https://github.com/infohata/mind-vault/pull/285)).
+This release gathers the lessons that had not been compounded since late November, from an estate's incident notes, its changelog and its agents' notes, together with the open bind-mount change (PR #284, folded in here). Two references are new (one of them from PR #284); twelve existing files gain sections. Each lesson keeps the mechanism and drops the incident's names. The code examples were run before they were written down: the nginx log formats and `$host` behavior on nginx 1.26, the tenant-host function on PHP 8.4, and the shell snippets in bash. Captured with `/compound` (2026-12-07, [#285](https://github.com/infohata/mind-vault/pull/285)).
 
 ### Added
 
@@ -38,6 +38,18 @@ This release gathers the lessons that had not been compounded since late Novembe
 - **`skills/shell/references/SAFE_CONFIG_EDITS.md`** — the example preflight's `if ! grep -q` would have read an unreadable target as "nothing to do". It now separates no-match from could-not-read.
 - **`skills/deployment/SKILL.md`** (from PR #284) — the principle "Persistent data on named volumes" contradicted the bind-mount rule and now states it, with a pointer. **`agents/AGENT_devops.md`** no longer asks for named volumes for databases. **`skills/deployment/references/CICD.md`** and **`CONTAINER_SINGLE_FILE_MOUNT.md`** get cross-links, and the CICD volume-reuse step is marked as for rebuildable state only.
 - **`skills/shell/SKILL.md`**, **`skills/deployment/SKILL.md`**, **`skills/work/SKILL.md`**, **`skills/laravel/SKILL.md`**, **`skills/django/SKILL.md`** — the References entries name the new material, and the deployment list gains the new reference.
+
+## v5.9.8 — Shell: a script that worked must not print "Terminated"
+
+A deploy script stopped its progress dots after a successful deploy, and bash printed "Terminated" in the operator's window. The operator thought the deployment had been killed. This release adds the rule that prevents it, and the one-line fix for the bash message. (2026-12-22, [#286](https://github.com/infohata/mind-vault/pull/286))
+
+### Added
+
+- **`skills/shell/references/MAINTENANCE_SCRIPT_CONTRACT.md`** — new section "Alarm words are for alarms". Words like terminated, killed, failed and error appear in live output only when something went wrong. It explains where bash's stray "Terminated" comes from and shows how to silence the progress dots without hiding errors from the real work.
+
+### Changed
+
+- **`skills/shell/SKILL.md`** — the References entry for the maintenance-script contract names the new section.
 
 ## v5.9.7 — Django: WebSocket credentials leave the URL, and the server logs stop recording query strings
 
