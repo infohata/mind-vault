@@ -8,7 +8,9 @@ Category keys follow [Keep a Changelog](https://keepachangelog.com/): **Added**,
 
 ## Unreleased
 
-_(none)_
+### Changed
+
+- **Claude review workflows** — pin `anthropics/claude-code-action` to commit `b4703608000d30d6a111cd21abd87d051ab75da9` (Claude Code 2.1.358). The newest tag `v1.0.298` still installs Claude Code 2.1.345, and Sonnet 5.6 / Opus 5.6 need Claude Code v2.1.354 or later. Move back to a tag once one includes that CLI. Reviewer model IDs stay `claude-sonnet-5-5` / `claude-opus-5-5`. Templates in `skills/review-loop/assets/` and mind-vault's own `.github/workflows/` copies move together.
 
 ## v5.10.0 — What a move to a new host leaves behind, rollbacks that lie, unreadable files that read as "absent", tenant lookup by Host, and databases in bind mounts
 

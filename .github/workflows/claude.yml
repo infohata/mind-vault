@@ -66,8 +66,11 @@ jobs:
         id: claude
         # Pinned like claude-code-review.yml (floating @v1 drifts, #1266). This
         # workflow answers the loop's `@claude review once` retrigger, so it runs
-        # reviews too and needs the same model pins.
-        uses: anthropics/claude-code-action@v1.0.298
+        # reviews too and needs the same model pins. SHA is main of
+        # anthropics/claude-code-action as of 2026-12-30 (Claude Code 2.1.358);
+        # tagged v1.0.298 ships 2.1.345, older than the v2.1.354 required for
+        # Sonnet 5.6. Move back to a tag once one ships Claude Code >= 2.1.354.
+        uses: anthropics/claude-code-action@b4703608000d30d6a111cd21abd87d051ab75da9
         # Model pins — see engine-claude-onboarding.md § Choosing the review model.
         # The action's bundled Claude Code otherwise picks its own (stale) default.
         # No code-review plugin here — the session answers the @claude mention
