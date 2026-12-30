@@ -120,6 +120,18 @@ haiku alias `claude-haiku-4-5-20251001`. Use full model IDs, not aliases like
 `opus`. An old bundled CLI maps an alias to whatever model was current when that CLI
 shipped.
 
+The templates already set `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL`. Keep those
+three env pins when you copy the files: they are what put the plugin's alias-launched
+agents on the chosen IDs. To spend Sonnet quota on bug finding, point
+`ANTHROPIC_DEFAULT_OPUS_MODEL` at the same Sonnet ID as `--model`.
+
+**Sonnet 5.6 / Opus 5.6 need Claude Code v2.1.354 or later**
+([model config](https://code.claude.com/docs/en/model-config)). An older bundled CLI
+rejects those IDs. As of 2026-12-30 the newest `claude-code-action` tag is still
+`v1.0.298`, which installs Claude Code 2.1.345, so the templates pin commit
+`b4703608000d30d6a111cd21abd87d051ab75da9` (action `main`, Claude Code 2.1.358).
+Move back to a tagged release once one ships Claude Code >= 2.1.354.
+
 - **Which pin sets what.** The token is subscription-billed, so every review spends
   plan quota. **`ANTHROPIC_DEFAULT_OPUS_MODEL` is the pin that decides bug-finding
   quality and most of the cost**, because the bug finders run on the opus alias. Point
@@ -132,8 +144,10 @@ shipped.
   retrigger replies feel shallower than the auto-run's, raise `--model` in
   `claude.yml` only.
 - **Bump the action pin with the models.** A newer action ships a newer CLI that
-  knows the newer models. After a pin bump, the first review must still **post**:
-  the silent-success failure (anthropics/claude-code-action#1087) is version-sensitive, so check the run left a
+  knows the newer models. Sonnet 5.6 and Opus 5.6 specifically need Claude Code
+  v2.1.354 or later, which `v1.0.298` does not ship. After a pin bump, the first
+  review must still **post**: the silent-success failure
+  (anthropics/claude-code-action#1087) is version-sensitive, so check the run left a
   comment, not just a green check.
 - **It takes effect after merge.** Both files are validated against the default
   branch (§ The anti-tampering bootstrap catch-22). The PR that changes them gets
@@ -153,7 +167,9 @@ its author-association gate already excludes bots.
 
 To have Dependabot keep the action pin current, add a `github-actions` entry with a
 cooldown. claude-code-action ships several releases a day, and a week's delay gives a
-bad release time to be pulled:
+bad release time to be pulled. While the pin is a commit SHA (no tag yet ships
+Claude Code >= 2.1.354), Dependabot will not propose the next tagged release —
+watch for that tag and switch back by hand:
 
 ```yaml
 # .github/dependabot.yml

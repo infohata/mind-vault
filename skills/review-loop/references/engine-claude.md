@@ -42,7 +42,7 @@ This engine drives `anthropics/claude-code-action@v1` running the **`code-review
 
 ## § Identity
 
-- Vendor: Anthropic — `anthropics/claude-code-action@v1` running the `code-review` plugin.
+- Vendor: Anthropic — `anthropics/claude-code-action` running the `code-review` plugin. The templates pin a commit SHA until a tagged release ships Claude Code >= 2.1.354 (required for Sonnet 5.6 / Opus 5.6); see [`engine-claude-onboarding.md`](engine-claude-onboarding.md) § Choosing the review model.
 - Install path: **do NOT rely on `/install-github-app`'s default template — it ships `pull-requests: read` / `issues: read`, which silently blocks the action from POSTING findings** (a findings-bearing run posts nothing → `find_claude_comments.sh` reads a FALSE CLEAN via the zero-inline arm). Onboard by committing **our own write-perm templates** ([`../assets/claude-code-review.yml`](../assets/claude-code-review.yml) + [`../assets/claude.yml`](../assets/claude.yml)) to the **default branch**, porting `find_claude_comments.sh` + `claude_retrigger.sh` into `tools/`, and wiring `CLAUDE_CODE_OAUTH_TOKEN`. Full procedure + the anti-tampering bootstrap catch-22 (why the perms change can only take effect from the default branch): [`engine-claude-onboarding.md`](engine-claude-onboarding.md). The drop-the-two-workflows part of `/install-github-app` is fine as a starting point — but immediately replace the perms + add the guards.
 - GitHub UI surface — **comment-anchored, no named check-run**:
   - Inline findings on `/pulls/<N>/comments`.
@@ -68,7 +68,7 @@ This engine drives `anthropics/claude-code-action@v1` running the **`code-review
 
 The `claude-code-review.yml` action auto-runs on every push (`synchronize`), **but the `code-review` plugin skips the auto-run once claude has already posted a review on the PR** — it posts a `## Code review\n\nSkipping review — Claude has already posted a code review comment` no-op instead of a fresh review. So the push is the retrigger **only for the first review**:
 
-- The **push auto-run produces a real review ONLY the first time** claude sees the ready PR (any push before claude has commented). 
+- The **push auto-run produces a real review ONLY the first time** claude sees the ready PR (any push before claude has commented).
 - Every **subsequent push auto-SKIPS** → no fresh verdict (a "Skipping review …" no-op, caught by `CLAUDE_NOOP_PATTERNS`). Verified PR #169: pushes `06b3a3b` + `16e6dd4` both skip-no-op'd after the first review on `7399749`. ⚠️ **NOT universal** — a second downstream project's install **never skipped**: every push auto-run produced a full substantive review even after multiple prior reviews, so push + explicit retrigger yields **two substantive verdicts per SHA that can DISAGREE**. See § calibration update — dual substantive verdicts (below) for the masking hazard and the adapter rule.
 - An **explicit `@claude review`** (`claude_retrigger.sh`) **overrides the skip and forces a fresh review.** Verified PR #169: the explicit retrigger produced a full 3-minute review where the two prior pushes had skipped. Note the explicit path posts in the **@-mention / task format** ("Claude finished @user's task … ### Code Review …") — a different shape than the auto "## Code review" summary; the catch-everything classifier (§ Review-state + clean detection) handles both.
 

@@ -5,6 +5,9 @@
 # Dependabot does NOT see skills/review-loop/assets/*.yml (the templates
 # adopters copy). When merging a bump to claude-code-review.yml / claude.yml,
 # apply the same version to the asset copy in that PR.
+# The Claude workflows currently pin a commit SHA (no tag yet ships Claude
+# Code >= 2.1.354). Dependabot will not propose the next tag until those
+# pins move back to a version tag.
 version: 2
 updates:
   - package-ecosystem: github-actions
